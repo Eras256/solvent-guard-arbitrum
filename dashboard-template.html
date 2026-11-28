@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solvent Guard — live audit dashboard (NEAR testnet)</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #17202b; --muted: #5b6b7d;
+    --line: #dfe4ea; --accent: #0b6e4f; --accent-ink: #ffffff;
+    --allow: #0b6e4f; --deny: #b3261e; --human: #9a6a00;
+    --allow-bg: #e3f2ec; --deny-bg: #fbe9e7; --human-bg: #fdf3d7;
+    --bar-track: #e3e8ee; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1218; --card: #171d27; --ink: #e6ecf3; --muted: #93a3b5;
+      --line: #2a3442; --accent: #2fbf8f; --accent-ink: #06251a;
+      --allow: #4ade9e; --deny: #ff8a7a; --human: #ffd166;
+      --allow-bg: #123129; --deny-bg: #3a1d1a; --human-bg: #38300f;
+      --bar-track: #26303e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 18px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 18px 20px; margin: 0 0 18px; }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; }
+  .stat { flex: 1 1 200px; }
+  .stat .big { font-size: 24px; font-weight: 700; }
+  .stat .lbl { color: var(--muted); font-size: 13px; }
+  .bar { height: 10px; background: var(--bar-track); border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: var(--accent); }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px;
+           font-weight: 700; letter-spacing: .04em; }
+  .badge.allow { background: var(--allow-bg); color: var(--allow); }
+  .badge.deny { background: var(--deny-bg); color: var(--deny); }
+  .badge.needs_human { background: var(--human-bg); color: var(--human); }
+  .badge.ok { background: var(--allow-bg); color: var(--allow); }
+  .badge.broken { background: var(--deny-bg); color: var(--deny); }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .layer { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .layer h3 { margin: 0 0 6px; font-size: 15px; }
+  .layer p { margin: 0; color: var(--muted); font-size: 14px; }
+  ul.tight { margin: 6px 0 0; padding-left: 18px; }
+  ul.tight li { margin: 2px 0; }
+  a { color: var(--accent); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; font-size: 14px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .foot { color: var(--muted); font-size: 13px; margin-top: 26px; }
+  @media (max-width: 640px) { .kv { grid-template-columns: 1fr; } th:nth-child(2), td:nth-child(2) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Solvent Guard — live audit dashboard</h1>
+  <p class="sub">A policy engine + sandboxed wallet that lets an AI agent spend money on NEAR
+     without ever holding the keys to everything. Every payment intent below was judged
+     <em>before</em> anything was signed, and recorded in a hash-chained audit ledger.
+     Network: <strong id="network">testnet</strong> (faucet assets, no real funds) ·
+     generated <span id="generated-at">—</span>.</p>
+
+  <div class="card row" id="stats"></div>
+
+  <div class="card">
+    <h2>The policy (written by a human, enforced by the Guard)</h2>
+    <div id="policy"></div>
+  </div>
+
+  <div class="card">
+    <h2>Three layers of enforcement — one rule</h2>
+    <p class="sub" style="margin-bottom:14px">“At most <strong>1.00 USDC</strong> per payment, only through the vault.”
+      Each layer enforces it independently, so no single failure can move more.</p>
+    <div class="layers">
+      <div class="layer">
+        <h3>1 · Policy engine (off-chain)</h3>
+        <p>Every intent is evaluated against the human-written policy file — per-tx cap, daily cap,
+           recipient &amp; contract allowlists, denylist, approval threshold, kill switch — and the
+           decision (<em>allow / deny / needs&nbsp;human</em>) is written, with its reasons, to the
+           hash-chained ledger <em>before</em> any signing happens.</p>
+      </div>
+      <div class="layer">
+        <h3>2 · Scoped function-call key (on-chain)</h3>
+        <p>The agent's only credential is a NEAR function-call access key scoped to one contract +
+           one method — the vault's <code>release</code> — with a small gas-only allowance. In the demo
+           the Guard is bypassed and the same key is fired at a different contract: NEAR itself
+           rejects it. NEAR function-call keys cannot attach deposits, which is exactly why the
+           funds live in a vault contract instead of being moved by <code>ft_transfer</code>.</p>
+      </div>
+      <div class="layer">
+        <h3>3 · Vault contract (on-chain)</h3>
+        <p>The vault holds the float and re-checks the rule itself: <code>release</code> can be called
+           only by the agent account and refuses any single payment above its hard on-chain cap of
+           1.00 USDC — even if layers 1 and 2 were both compromised, one call can never take more.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Audit ledger</h2>
+    <p class="sub">Append-only JSONL; each entry hash-chains to the previous one, so edits are
+       detectable. Integrity: <span id="integrity">—</span></p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>#</th><th>Time (UTC)</th><th>Intent</th><th>Amount</th>
+          <th>Decision</th><th>Reasons</th><th>Executed</th>
+        </tr></thead>
+        <tbody id="entries"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Live testnet evidence</h2>
+    <div id="evidence"></div>
+  </div>
+
+  <p class="foot">Solvent Guard — built at NEAR HACKATHON (“Build Beyond Boundaries”), AI Security &amp; Defense track.
+     Regenerate this page with <code>npm run dashboard</code>. Demo/testnet only; amounts are valueless faucet USDC.</p>
+</main>
+
+<script id="sg-data" type="application/json">__SG_DATA__</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('sg-data').textContent);
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text != null) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function badge(decision) {
+    var label = decision === 'allow' ? 'ALLOW' : decision === 'deny' ? 'DENY' : decision === 'needs_human' ? 'NEEDS HUMAN' : decision;
+    return el('span', label, 'badge ' + decision);
+  }
+
+  document.getElementById('network').textContent = data.network;
+  document.getElementById('generated-at').textContent = data.generatedAt.replace('T', ' ').replace(/\..*/, ' UTC');
+
+  // --- stats strip ---
+  var t = data.totals, stats = document.getElementById('stats');
+  function stat(big, lbl, extra) {
+    var d = el('div', null, 'stat');
+    d.appendChild(el('div', big, 'big'));
+    d.appendChild(el('div', lbl, 'lbl'));
+    if (extra) d.appendChild(extra);
+    return d;
+  }
+  var barWrap = el('div', null, 'bar');
+  var barFill = el('div');
+  barFill.style.width = (t.capUsedPct || 0) + '%';
+  barWrap.appendChild(barFill);
+  stats.appendChild(stat(t.executedToday + ' ' + data.asset, 'executed today — of ' + (t.dailyCap || '∞') + ' ' + data.asset + ' daily cap', barWrap));
+  stats.appendChild(stat(t.executedAllTime + ' ' + data.asset, 'executed across all recorded runs'));
+  stats.appendChild(stat(String(t.entries), 'ledger entries audited'));
+  stats.appendChild(stat(t.byDecision.allow + ' / ' + t.byDecision.deny + ' / ' + t.byDecision.needs_human, 'allow / deny / needs human'));
+
+  // --- integrity ---
+  var integ = document.getElementById('integrity');
+  var ok = data.integrity && data.integrity.ok;
+  integ.appendChild(el('span', ok ? 'OK — hash chain verified (' + data.integrity.checked + ' entries)' : 'BROKEN', 'badge ' + (ok ? 'ok' : 'broken')));
+
+  // --- policy ---
+  var p = data.policy, pol = document.getElementById('policy');
+  var dl = el('dl', null, 'kv');
+  function kv(k, v) { dl.appendChild(el('dt', k)); var dd = el('dd'); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); }
+  kv('Kill switch', p.killSwitch ? 'ON — everything is denied' : 'off');
+  kv('Per-transaction cap', (p.limits.perTxCap || 'no limit') + ' ' + data.asset);
+  kv('Daily cap', (p.limits.dailyCap || 'no limit') + ' ' + data.asset);
+  kv('Human approval at/above', (p.limits.approvalThreshold || '—') + ' ' + data.asset);
+  var recips = el('span', (p.allowlist.recipients || []).join(', ') || 'any (denylist still applies)', 'mono');
+  kv('Recipient allowlist', recips);
+  var contracts = el('span', (p.allowlist.contracts || []).map(function (c) { return c.contract + ' [' + (c.methods || []).join(', ') + ']'; }).join('; ') || 'any', 'mono');
+  kv('Contract allowlist', contracts);
+  kv('Denylist', ((p.denylist.accounts || []).concat(p.denylist.contracts || []).join(', ') || 'empty'));
+  pol.appendChild(dl);
+
+  // --- ledger table ---
+  var tbody = document.getElementById('entries');
+  data.entries.slice().reverse().forEach(function (e) {
+    var tr = document.createElement('tr');
+    tr.appendChild(el('td', String(e.seq)));
+    tr.appendChild(el('td', e.ts ? e.ts.replace('T', ' ').replace(/\..*/, '') : ''));
+    var intent = e.intent || {};
+    var what = intent.kind === 'contract_call'
+      ? (intent.contract || '?') + ' · ' + (intent.method || '?') + ' → ' + (intent.to || '')
+      : 'transfer → ' + (intent.to || '');
+    if (intent.memo) what += ' (' + intent.memo + ')';
+    var tdIntent = el('td', what); tdIntent.className = 'mono'; tr.appendChild(tdIntent);
+    tr.appendChild(el('td', (intent.amount || '—') + ' ' + (intent.asset || '')));
+    var tdDec = document.createElement('td'); tdDec.appendChild(badge(e.decision)); tr.appendChild(tdDec);
+    tr.appendChild(el('td', (e.reasons || []).join(' · ')));
+    var tdExec = document.createElement('td');
+    if (e.executed && e.explorerUrl) {
+      var a = el('a', 'tx ' + String(e.txRef).slice(0, 10) + '…', 'mono');
+      a.href = e.explorerUrl; tdExec.appendChild(a);
+    } else {
+      tdExec.textContent = e.executed ? 'yes' : 'no';
+    }
+    tr.appendChild(tdExec);
+    tbody.appendChild(tr);
+  });
+
+  // --- evidence ---
+  var ev = document.getElementById('evidence');
+  var dl2 = el('dl', null, 'kv');
+  function kv2(k, node) { dl2.appendChild(el('dt', k)); var dd = el('dd'); dd.appendChild(node); dl2.appendChild(dd); }
+  function acctLink(role) {
+    var a = data.accounts[role];
+    if (!a) return el('span', '—');
+    var link = el('a', a.id, 'mono'); link.href = a.url; return link;
+  }
+  kv2('Agent account', acctLink('agent'));
+  kv2('Vault contract', acctLink('vault'));
+  kv2('Payee (demo provider)', acctLink('payee'));
+  kv2('Token', acctLink('token'));
+  if (data.latestTx) {
+    var lt = el('a', 'entry #' + data.latestTx.seq + ' — tx ' + String(data.latestTx.txRef).slice(0, 16) + '…', 'mono');
+    lt.href = data.latestTx.explorerUrl;
+    kv2('Latest executed payment', lt);
+  }
+  ev.appendChild(dl2);
+})();
+</script>
+</body>
+</html>

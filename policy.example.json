@@ -1,0 +1,41 @@
+// Solvent Guard policy — this is the file a HUMAN edits.
+// The agent can read it; the agent cannot change it.
+//
+// Format: JSON with // comments allowed. Amounts are decimal strings
+// in the asset's main unit (USDC). Any limit set to null means
+// "no limit" (except the kill switch — turn it on and EVERYTHING stops).
+//
+// The contract allowlist names the vault contract; fill in the deployed
+// address (see policy.arb.json after `npm run setup:arb`).
+{
+  "version": 1,
+
+  // Global kill switch. true => every intent is denied, no exceptions.
+  "killSwitch": false,
+
+  "limits": {
+    // A single payment may never exceed this.
+    "perTxCap": "1.00",
+    // Total executed payments per UTC day may never exceed this.
+    "dailyCap": "5.00",
+    // Payments at or above this are not denied, but wait for a human:
+    // decision becomes "needs_human" instead of "allow".
+    "approvalThreshold": "0.75"
+  },
+
+  "allowlist": {
+    // Transfers may ONLY go to these addresses (empty list = no restriction).
+    "recipients": [],
+    // Contract calls may ONLY target these contracts.
+    // "methods": [] (or omitted) means any method on that contract.
+    "contracts": [
+      { "contract": "0x0000000000000000000000000000000000000000", "methods": ["release"] }
+    ]
+  },
+
+  "denylist": {
+    // Always denied, even if also allowlisted. Deny wins.
+    "accounts": [],
+    "contracts": []
+  }
+}

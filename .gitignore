@@ -1,0 +1,8 @@
+node_modules/
+build/
+hidden_files/
+demo-ledger.jsonl
+dashboard/index.html
+dashboard/data.json
+*.log
+.DS_Store

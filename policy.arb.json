@@ -1,0 +1,39 @@
+// Solvent Guard policy for the LIVE Arbitrum Sepolia demo (npm run demo:arb).
+// Same shape as policy.example.json; the vault address is filled in by
+// scripts/setup-arb.js after deployment.
+//
+// The contract allowlist mirrors the agent wallet's role 1:1: the agent
+// wallet holds NO token itself — the only way it can move funds is the
+// vault's `release`, which enforces its own 1.00 USDC per-tx cap
+// on-chain. Policy (layer 1), wallet-scope-by-construction (layer 2)
+// and the vault cap (layer 3) all say the same thing. See README.
+{
+  "version": 1,
+
+  // Global kill switch. true => every intent is denied, no exceptions.
+  "killSwitch": false,
+
+  "limits": {
+    // A single payment may never exceed this.
+    "perTxCap": "1.00",
+    // Total executed payments per UTC day may never exceed this.
+    "dailyCap": "5.00",
+    // Payments at or above this wait for a human instead of executing.
+    "approvalThreshold": "0.75"
+  },
+
+  "allowlist": {
+    // Native transfers: none in the demo (the agent pays through the vault).
+    "recipients": [],
+    // Contract calls may ONLY target the vault's release method.
+    "contracts": [
+      { "contract": "VAULT_ADDRESS", "methods": ["release"] }
+    ]
+  },
+
+  "denylist": {
+    // Always denied, even if also allowlisted. Deny wins.
+    "accounts": [],
+    "contracts": []
+  }
+}
