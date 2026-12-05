@@ -9,13 +9,14 @@
 - **Tagline:** A policy engine + vault contract that lets an AI agent spend USDC without ever holding the keys to everything.
 - **Repo:** https://github.com/leschk48-ux/solvent-guard-arbitrum
 - **Demo dashboard:** https://solvent-guard-arb-demo.pages.dev
-- **Demo video:** TBD — 60–90 s walkthrough, script adapted from the NEAR `DEMO-SCRIPT.md`
+- **Demo video:** files/solvent-guard-arb-demo-video.mp4 (75 s walkthrough, built 2026-12-05)
 - **Deployed on:** Arbitrum Sepolia (chain 421614), deployed 2026-12-05
   - Vault: 0x7292DC3eddB1ba644935803c6a48319BB1324D0E
   - Token (MockUSDC): 0xe68457e6f3aa988B16196841cF3D1a54f4c13367
   - Agent wallet: 0x051F26bA3346c1494ED047555588b72Dc450d8B0
   - Live demo tx (Scenario A, 0.50 mUSDC release): https://sepolia.arbiscan.io/tx/0x20c0480815573023ca720eedf927c1bd251cb52797d8436b48e700d4868bc6f8
   - Explorer links: sepolia.arbiscan.io
+  - Source verification: Sourcify exact_match for both contracts (matchIds 60952595 / 60952596), 2026-12-05
 
 ## Description (for the HackQuest form)
 

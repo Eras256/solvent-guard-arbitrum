@@ -1,0 +1,5 @@
+<link rel="stylesheet" href="slide-style.css">
+<h2>The live demo — three scenarios</h2>
+<div class="card"><p><span class="ok">A · ALLOW</span> — 0.50 USDC, in policy → executed on-chain</p><p class="mono">tx 0x20c04808…4868bc6f8 (sepolia.arbiscan.io)</p></div>
+<div class="card"><p><span class="no">B · DENY</span> — 2.50 USDC → per-tx cap 1.00 exceeded + human-approval threshold hit. Nothing signed.</p></div>
+<div class="card"><p><span class="warn">C · BYPASS FAILS</span> — calling the vault directly, no Guard: the vault itself reverts the over-cap release.</p></div>
