@@ -27,7 +27,7 @@
     "recipients": [],
     // Contract calls may ONLY target the vault's release method.
     "contracts": [
-      { "contract": "VAULT_ADDRESS", "methods": ["release"] }
+      { "contract": "0x7292DC3eddB1ba644935803c6a48319BB1324D0E", "methods": ["release"] }
     ]
   },
 

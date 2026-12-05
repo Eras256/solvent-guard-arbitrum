@@ -1,0 +1,14 @@
+{
+  "network": "sepolia",
+  "chainId": 421614,
+  "rpcUrl": "https://arbitrum-sepolia.publicnode.com",
+  "token": "0xe68457e6f3aa988B16196841cF3D1a54f4c13367",
+  "vault": "0x7292DC3eddB1ba644935803c6a48319BB1324D0E",
+  "deployer": "0xF2d8C13E85738E5DA24241a8E812D669e97a6EDA",
+  "agent": "0x051F26bA3346c1494ED047555588b72Dc450d8B0",
+  "perTxCap": "1.00",
+  "vaultFloat": "5.00",
+  "asset": "mUSDC",
+  "deployedAt": "2026-12-05T02:16:06.381Z",
+  "explorer": "https://sepolia.arbiscan.io"
+}
